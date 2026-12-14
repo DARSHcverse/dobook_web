@@ -6,12 +6,25 @@ import { Analytics } from "@vercel/analytics/next";
 import ThemeModeSync from "@/components/app/ThemeModeSync";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
-import { Inter, Manrope } from "next/font/google";
+import localFont from "next/font/local";
 import { cn } from "@/lib/utils";
 
-// Self-hosted via next/font — no render-blocking Google Fonts @import.
-const inter = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
-const manrope = Manrope({ subsets: ["latin"], weight: ["600", "700", "800"], variable: "--font-display", display: "swap" });
+// Font files live in the repo (src/app/fonts, Latin variable woff2 from
+// Google Fonts, SIL OFL). next/font/google downloads them at build time, and
+// a bad reply from Google crashed the Vercel build (14 Dec 2026), so builds
+// no longer depend on Google being reachable.
+const inter = localFont({
+  src: "./fonts/inter-latin-var.woff2",
+  weight: "100 900",
+  variable: "--font-sans",
+  display: "swap",
+});
+const manrope = localFont({
+  src: "./fonts/manrope-latin-var.woff2",
+  weight: "200 800",
+  variable: "--font-display",
+  display: "swap",
+});
 
 function siteUrl() {
   try {
