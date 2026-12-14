@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { extractBookingDetailsFromText, extractTextFromPdfBuffer } from "@/lib/pdfExtract";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getClientIp, rateLimit } from "@/lib/rateLimit";
+import { requireSession } from "@/app/api/_utils/auth";
 
 export const runtime = "nodejs";
 
@@ -14,6 +15,10 @@ function reject(request, status, detail, reason) {
 }
 
 export async function POST(request) {
+  // Only signed-in businesses may upload (this was open to anyone).
+  const auth = await requireSession(request);
+  if (auth.error) return auth.error;
+
   const limited = rateLimit({
     request,
     keyPrefix: "pdf_upload",
@@ -63,7 +68,7 @@ export async function POST(request) {
       processing_status: "failed",
       extracted_data: {},
       created_at: new Date().toISOString(),
-      error: String(e?.message || e),
+      error: "extraction_failed",
     });
     return NextResponse.json({ extraction_id });
   }

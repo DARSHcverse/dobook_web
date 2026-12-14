@@ -48,6 +48,6 @@ export async function GET(_request, context) {
     return NextResponse.json(sanitize(data));
   } catch (error) {
     console.error("Error fetching public business profile:", error);
-    return NextResponse.json({ detail: error?.message || "Failed to fetch business" }, { status: 500 });
+    return NextResponse.json({ detail: "Failed to fetch business" }, { status: 500 });
   }
 }

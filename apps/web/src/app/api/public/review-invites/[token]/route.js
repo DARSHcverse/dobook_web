@@ -81,7 +81,7 @@ export async function GET(_request, context) {
     return NextResponse.json({ invite: sanitizeInvite(invite) }, { status: 200 });
   } catch (error) {
     console.error("Error fetching review invite:", error);
-    return NextResponse.json({ detail: error?.message || "Failed to fetch invite" }, { status: 500 });
+    return NextResponse.json({ detail: "Failed to fetch invite" }, { status: 500 });
   }
 }
 
@@ -130,6 +130,6 @@ export async function POST(request, context) {
     return NextResponse.json({ detail: "Review submitted for approval" }, { status: 201 });
   } catch (error) {
     console.error("Error submitting invited review:", error);
-    return NextResponse.json({ detail: error?.message || "Failed to submit review" }, { status: 500 });
+    return NextResponse.json({ detail: "Failed to submit review" }, { status: 500 });
   }
 }

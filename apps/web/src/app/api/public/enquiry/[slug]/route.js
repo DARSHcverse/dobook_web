@@ -86,7 +86,7 @@ export async function GET(_request, context) {
   } catch (error) {
     console.error("[public/enquiry/slug] error:", error);
     return NextResponse.json(
-      { detail: error?.message || "Failed to load enquiry page" },
+      { detail: "Failed to load enquiry page" },
       { status: 500 },
     );
   }

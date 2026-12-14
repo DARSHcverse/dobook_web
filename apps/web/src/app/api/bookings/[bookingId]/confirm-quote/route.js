@@ -16,7 +16,7 @@ export async function PUT(request, context) {
     .eq("is_enquiry", true)
     .maybeSingle();
 
-  if (fetchErr) return NextResponse.json({ detail: fetchErr.message }, { status: 500 });
+  if (fetchErr) return NextResponse.json({ detail: "Could not load enquiry" }, { status: 500 });
   if (!booking) return NextResponse.json({ detail: "Enquiry not found" }, { status: 404 });
   if (booking.enquiry_status !== "quoted") {
     return NextResponse.json({ detail: "Enquiry is not in quoted status" }, { status: 400 });
@@ -26,10 +26,10 @@ export async function PUT(request, context) {
     .from("bookings")
     .update({ enquiry_status: "confirmed" })
     .eq("id", bookingId)
-    .select("*")
+    .select("id,enquiry_status")
     .maybeSingle();
 
-  if (updateErr) return NextResponse.json({ detail: updateErr.message }, { status: 500 });
+  if (updateErr) return NextResponse.json({ detail: "Could not confirm quote" }, { status: 500 });
 
   return NextResponse.json(updated);
 }

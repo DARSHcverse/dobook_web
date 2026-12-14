@@ -49,7 +49,7 @@ export async function GET(request) {
     return NextResponse.json(list);
   } catch (error) {
     console.error("Error fetching public reviews:", error);
-    return NextResponse.json({ detail: error?.message || "Failed to fetch reviews" }, { status: 500 });
+    return NextResponse.json({ detail: "Failed to fetch reviews" }, { status: 500 });
   }
 }
 
@@ -114,6 +114,6 @@ export async function POST(request) {
     return NextResponse.json({ detail: "Review submitted for approval" }, { status: 201 });
   } catch (error) {
     console.error("Error creating review:", error);
-    return NextResponse.json({ detail: error?.message || "Failed to submit review" }, { status: 500 });
+    return NextResponse.json({ detail: "Failed to submit review" }, { status: 500 });
   }
 }

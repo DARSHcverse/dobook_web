@@ -209,7 +209,7 @@ export async function POST(request, context) {
 
   if (insErr || !inserted) {
     return NextResponse.json(
-      { detail: insErr?.message || "Failed to create enquiry" },
+      { detail: "Failed to create enquiry" },
       { status: 500 },
     );
   }

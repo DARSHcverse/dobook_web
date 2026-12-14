@@ -27,7 +27,7 @@ export async function GET() {
     return NextResponse.json((data || []).map(sanitize).filter(Boolean));
   } catch (error) {
     console.error("Error fetching platform reviews:", error);
-    return NextResponse.json({ detail: error?.message || "Failed to fetch reviews" }, { status: 500 });
+    return NextResponse.json({ detail: "Failed to fetch reviews" }, { status: 500 });
   }
 }
 

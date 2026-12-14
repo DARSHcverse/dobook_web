@@ -196,7 +196,7 @@ export async function POST(request) {
     .maybeSingle();
 
   if (insertError || !inserted) {
-    return NextResponse.json({ detail: insertError?.message || "Failed to create enquiry" }, { status: 500 });
+    return NextResponse.json({ detail: "Failed to create enquiry" }, { status: 500 });
   }
 
   // Increment booking_count best-effort

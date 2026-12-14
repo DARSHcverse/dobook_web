@@ -578,7 +578,7 @@ export async function POST(request) {
     .select("*")
     .maybeSingle();
   if (insertError || !inserted) {
-    return NextResponse.json({ detail: insertError?.message || "Failed to create booking" }, { status: 500 });
+    return NextResponse.json({ detail: "Failed to create booking" }, { status: 500 });
   }
 
   await sb
@@ -656,5 +656,10 @@ export async function POST(request) {
     });
   }, 0);
 
-  return NextResponse.json(inserted);
+  // Only what the booking page needs - never the whole row.
+  return NextResponse.json({
+    id: inserted.id,
+    invoice_id: inserted.invoice_id,
+    booking_date: inserted.booking_date,
+  });
 }
