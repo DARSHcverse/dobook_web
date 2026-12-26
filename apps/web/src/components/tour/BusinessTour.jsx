@@ -43,7 +43,11 @@ function tooltipPositionForRect(rect, width = 360) {
   return { top, left };
 }
 
-export default function BusinessTour({ business, open, onOpenChange, onBusinessUpdated }) {
+// The dashboard's nav sits in a closed drawer on phones; onRevealNav(true) asks the
+// dashboard to open it while a step points at a nav item, and (false) to close it.
+const NAV_TARGET = /data-tour="nav-/;
+
+export default function BusinessTour({ business, open, onOpenChange, onBusinessUpdated, onRevealNav }) {
   const steps = useMemo(
     () => [
       {
@@ -71,12 +75,6 @@ export default function BusinessTour({ business, open, onOpenChange, onBusinessU
         target: '[data-tour="nav-invoices"]',
       },
       {
-        id: "widget",
-        title: "Booking widget",
-        body: "Copy a booking link or embed the widget on your website so customers can book online.",
-        target: '[data-tour="nav-widget"]',
-      },
-      {
         id: "public",
         title: "Public profile (optional)",
         body: "Enable your public directory listing so customers can find you via “Find services”.",
@@ -85,7 +83,7 @@ export default function BusinessTour({ business, open, onOpenChange, onBusinessU
       {
         id: "settings",
         title: "Account settings",
-        body: "Update your business details, logo, payment link, and optional surcharges.",
+        body: "Update your business details, logo and payment link. Your booking link and website embed code live here too.",
         target: '[data-tour="nav-settings"]',
       },
     ],
@@ -126,16 +124,28 @@ export default function BusinessTour({ business, open, onOpenChange, onBusinessU
       });
     };
 
+    const wantsNav = Boolean(current?.target && NAV_TARGET.test(current.target));
+    onRevealNav?.(wantsNav);
     compute();
+    // The drawer slides in over ~260ms; measure again once it has landed.
+    const settle = wantsNav ? window.setTimeout(compute, 320) : 0;
     window.addEventListener("resize", schedule);
     window.addEventListener("scroll", schedule, true);
     return () => {
+      if (settle) window.clearTimeout(settle);
       window.removeEventListener("resize", schedule);
       window.removeEventListener("scroll", schedule, true);
       if (rafRef.current) window.cancelAnimationFrame(rafRef.current);
       rafRef.current = 0;
     };
+    // onRevealNav is a fresh closure each render; the step and open state are what matter.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current?.target, open]);
+
+  useEffect(() => {
+    if (!open) onRevealNav?.(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   const goNext = () => {
     for (let i = index + 1; i < steps.length; i += 1) {

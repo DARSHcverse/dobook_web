@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import axios from 'axios';
 import '@/App.css';
@@ -25,6 +25,7 @@ import {
   Link2,
   List,
   LogOut,
+  Menu,
   MapPin,
   MessageSquare,
   Package,
@@ -40,6 +41,7 @@ import {
   UserCheck,
   Users,
   Users2,
+  X,
   Sparkles,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -59,13 +61,17 @@ import { isValidPhone, phoneValidationHint } from '@/lib/phone';
 import { minimizeBusinessForStorage } from '@/lib/businessStorage';
 import { PRO_PLAN_FEATURES, PRO_PRICE_AUD, proPriceAmount, resolveProCurrency } from '@/lib/pricing';
 import { formatMoney } from '@/lib/money';
+import WakeScreen from '@/components/glass/WakeScreen';
+import Odometer from '@/components/glass/Odometer';
+import VizColumns from '@/components/glass/VizColumns';
+import { ThemeButton, ThemeSegment } from '@/components/glass/ThemeControls';
+import { useGlassLive, useGlassSkin } from '@/components/glass/useGlass';
 import { getFreePlanUsage } from '@/lib/entitlements';
 import { Checkbox } from '@/components/ui/checkbox';
 import AddressAutocomplete from '@/components/app/AddressAutocomplete';
 import ImageUpload from '@/components/app/ImageUpload';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import BusinessTour from '@/components/tour/BusinessTour';
-import ThemeModeToggle from "@/components/app/ThemeModeToggle";
 import BusinessTypeSettingsCard from '@/components/app/BusinessTypeSettingsCard';
 import BusinessBookingSettingsCard from '@/components/app/BusinessBookingSettingsCard';
 import RegionSettingsCard from '@/components/app/RegionSettingsCard';
@@ -74,7 +80,7 @@ import AiOnboardingCard from '@/components/app/AiOnboardingCard';
 import InstantSetupHero from '@/components/landing/InstantSetupHero';
 import { BOOKING_FIELDS_BY_TYPE, inferBookingTypeKey, RESERVED_CUSTOM_FIELD_KEYS } from "@/lib/bookingFieldsByType";
 import { cn } from '@/lib/utils';
-import { API, DOBOOK_LOGO_PNG, DOBOOK_LOGO_SVG, bookingStatusBadgeClass } from '@/lib/appShared';
+import { API, bookingStatusBadgeClass } from '@/lib/appShared';
 
 // SMS is dropped as a feature (owner decision, Oct 2026). Kept behind a flag
 // rather than deleted so it can return without rewriting the settings UI.
@@ -208,27 +214,6 @@ function VipBadge({ className = '' }) {
   );
 }
 
-function BrandLogo({ size = 'md', className = '' }) {
-  const [src, setSrc] = useState(DOBOOK_LOGO_PNG);
-
-  const heightClass =
-    size === 'lg' ? 'h-[114px]' :
-    size === 'sm' ? 'h-[90px]' :
-    'h-[102px]';
-
-  return (
-    <img
-      src={src}
-      alt="DoBook"
-      className={`${heightClass} w-auto object-contain ${className}`}
-      draggable={false}
-      onError={() => {
-        if (src !== DOBOOK_LOGO_SVG) setSrc(DOBOOK_LOGO_SVG);
-      }}
-    />
-  );
-}
-
 // Mirrors react-big-calendar's `Views` constants so the tab's view-switching
 // logic does not force the library into the main bundle. The calendar itself
 // loads only when the Calendar tab is opened.
@@ -243,11 +228,6 @@ const DesignStudio = dynamic(() => import('@/components/design/DesignStudio'), {
       Loading Design Studio…
     </div>
   ),
-});
-
-const TrendBarChart = dynamic(() => import('@/components/app/TrendBarChart'), {
-  ssr: false,
-  loading: () => <div style={{ height: 200 }} aria-hidden="true" />,
 });
 
 const BookingCalendar = dynamic(() => import('@/components/app/BookingCalendar'), {
@@ -701,7 +681,7 @@ const BookingDetailsDialog = ({ booking, business, onClose }) => {
                         value={editData.booth_type || ''}
                         onValueChange={(val) => setEditData((prev) => ({ ...prev, booth_type: val }))}
                       >
-                        <SelectTrigger className="h-9 w-full sm:w-[220px]">
+                        <SelectTrigger aria-label="Service" className="h-9 w-full sm:w-[220px]">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -807,7 +787,7 @@ const BookingDetailsDialog = ({ booking, business, onClose }) => {
                     onValueChange={(val) => handlePaymentUpdate({ payment_status: val })}
                     disabled={savingPayment}
                   >
-                    <SelectTrigger className="h-9 w-full sm:w-[220px]">
+                    <SelectTrigger aria-label="Payment status" className="h-9 w-full sm:w-[220px]">
                       <SelectValue placeholder="Payment status" />
                     </SelectTrigger>
                     <SelectContent>
@@ -826,7 +806,7 @@ const BookingDetailsDialog = ({ booking, business, onClose }) => {
                     onValueChange={(val) => handlePaymentUpdate({ payment_method: val })}
                     disabled={savingPayment}
                   >
-                    <SelectTrigger className="h-9 w-full sm:w-[220px]">
+                    <SelectTrigger aria-label="Payment method" className="h-9 w-full sm:w-[220px]">
                       <SelectValue placeholder="Payment method" />
                     </SelectTrigger>
                     <SelectContent>
@@ -866,7 +846,7 @@ const BookingDetailsDialog = ({ booking, business, onClose }) => {
                     onValueChange={(val) => setStaffSelection(val)}
                     disabled={staffLoading}
                   >
-                    <SelectTrigger className="h-9 w-full sm:w-[220px]">
+                    <SelectTrigger aria-label="Assigned staff" className="h-9 w-full sm:w-[220px]">
                       <SelectValue placeholder="Select staff member (optional)" />
                     </SelectTrigger>
                     <SelectContent>
@@ -1273,6 +1253,26 @@ const BookingDetailsDialog = ({ booking, business, onClose }) => {
 // Note: auth flow is handled by /auth and ClientShell redirects.
 
 // ============= Dashboard =============
+const DASHBOARD_NAV_MAIN = [
+  { id: 'overview', label: 'Overview', Icon: LayoutDashboard, testid: 'overview-tab' },
+  { id: 'bookings', label: 'Bookings', Icon: Calendar, testid: 'bookings-tab', tour: 'nav-bookings' },
+  { id: 'enquiries', label: 'Enquiries', Icon: MessageSquare, testid: 'enquiries-tab' },
+  { id: 'staff', label: 'Staff', Icon: UserCheck, testid: 'staff-tab' },
+  { id: 'clients', label: 'Clients', Icon: Users, testid: 'clients-tab' },
+  { id: 'calendar', label: 'Calendar', Icon: CalendarDays, testid: 'calendar-view-tab', tour: 'nav-calendar' },
+];
+const DASHBOARD_NAV_SETUP = [
+  { id: 'invoices', label: 'Invoice templates', Icon: FileText, testid: 'invoice-templates-tab', tour: 'nav-invoices' },
+  { id: 'pdf', label: 'PDF upload', Icon: Upload, testid: 'pdf-upload-tab' },
+  { id: 'settings', label: 'Account settings', Icon: Settings, testid: 'account-settings-tab', tour: 'nav-settings' },
+  { id: 'public_profile', label: 'Public profile', Icon: Globe, testid: 'public-profile-tab', tour: 'nav-public_profile' },
+];
+const DASHBOARD_TITLES = {
+  overview: 'Overview', bookings: 'Bookings', enquiries: 'Enquiries', staff: 'Staff', clients: 'Clients',
+  calendar: 'Calendar', invoices: 'Invoice templates', pdf: 'PDF upload', settings: 'Account settings',
+  public_profile: 'Public profile', widget: 'Booking widget',
+};
+
 const Dashboard = () => {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -1288,6 +1288,20 @@ const Dashboard = () => {
   const [googleBannerDismissed, setGoogleBannerDismissed] = useState(false);
   const [googleCalendarStatus, setGoogleCalendarStatus] = useState(undefined); // undefined = loading
   const [instantSetupRunning, setInstantSetupRunning] = useState(false);
+  // Liquid glass (DESIGN.md UI B): a glass "New booking" button and a top bar that refracts what scrolls under it.
+  const newBookingGlass = useGlassSkin();
+  const topBarRef = useRef(null);
+  useGlassLive(topBarRef, 28);
+
+  // Phone drawer: Escape closes it, and it never stays open on a desktop-width window.
+  useEffect(() => {
+    if (!mobileMenuOpen) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') setMobileMenuOpen(false); };
+    const onResize = () => { if (!window.matchMedia('(max-width: 860px)').matches) setMobileMenuOpen(false); };
+    document.addEventListener('keydown', onKey);
+    window.addEventListener('resize', onResize);
+    return () => { document.removeEventListener('keydown', onKey); window.removeEventListener('resize', onResize); };
+  }, [mobileMenuOpen]);
 
   useEffect(() => {
     const storedBusiness = localStorage.getItem('dobook_business');
@@ -1485,8 +1499,32 @@ const Dashboard = () => {
     return months.map((m) => ({ ...m, revenue: Math.round(m.revenue * 100) / 100 }));
   }, [bookings]);
 
+  const isProPlan =
+    String(business?.subscription_plan || '').toLowerCase() === 'pro' ||
+    String(business?.account_role || '').toLowerCase() === 'owner';
+  const goTab = (id) => {
+    setActiveTab(id);
+    setMobileMenuOpen(false);
+  };
+  const goUpgrade = () => {
+    window.location.hash = 'subscription';
+    goTab('settings');
+  };
+  const greetingWord = (() => {
+    const h = new Date().getHours();
+    return h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+  })();
+  const monthLabels = monthlyTrends.map((m) => String(m.month).split(' ')[0]);
+  const monthLong = monthlyTrends.map((m) => m.month);
+  const trendBookings = monthlyTrends.map((m) => m.bookings || 0);
+  const trendRevenue = monthlyTrends.map((m) => m.revenue || 0);
+  const sixMonthBookings = trendBookings.reduce((s, v) => s + v, 0);
+  const sixMonthRevenue = trendRevenue.reduce((s, v) => s + v, 0);
+  const initials = business?.business_name?.split(' ').map((w) => w[0]).join('').toUpperCase().slice(0, 2) || 'B';
+
   return (
-    <div className="min-h-screen bg-zinc-50" data-testid="dashboard">
+    <div className={cn('db-app', mobileMenuOpen && 'nav-open')} data-testid="dashboard">
+      <WakeScreen name={business?.business_name} />
       {instantSetupRunning && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-white/80 backdrop-blur-sm">
           <div className="rounded-2xl border border-zinc-200 bg-white px-8 py-7 shadow-lg text-center max-w-sm mx-4">
@@ -1505,671 +1543,251 @@ const Dashboard = () => {
         open={tourOpen}
         onOpenChange={setTourOpen}
         onBusinessUpdated={(updated) => setBusiness(updated)}
+        onRevealNav={(show) => {
+          if (window.matchMedia('(max-width: 860px)').matches) setMobileMenuOpen(show);
+        }}
       />
 
-      {/* Mobile Top Bar */}
-      <div className="md:hidden sticky top-0 z-40 border-b border-zinc-200 bg-white/90 backdrop-blur dark:border-zinc-800/60 dark:bg-zinc-950/30">
-        <div className="px-4 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <img
-              src={DOBOOK_LOGO_PNG}
-              alt="DoBook"
-              className="h-[68px] md:h-[76px] w-auto object-contain select-none"
-              draggable={false}
-              onError={(e) => {
-                e.currentTarget.src = DOBOOK_LOGO_SVG;
-              }}
-            />
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              className="h-10 rounded-lg border-zinc-200 dark:border-zinc-800/60 dark:hover:bg-zinc-800/50"
-              onClick={() => setMobileMenuOpen(true)}
-            >
-              <List className="h-4 w-4 mr-2" />
-              Menu
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              className="h-10 w-10 p-0 rounded-lg border-zinc-200 dark:border-zinc-800/60 dark:hover:bg-zinc-800/50"
-              onClick={handleLogout}
-              aria-label="Logout"
-            >
-              <LogOut className="h-4 w-4" />
-            </Button>
-          </div>
+      {/* Sidebar: fixed on desktop, an off-canvas drawer under 860px */}
+      <aside className="db-side" id="db-side" aria-label="Dashboard navigation">
+        <div className="db-brand">
+          <img src="/brand/dobook-logo-trim.webp" alt="DoBook" width={274} height={112} draggable={false} />
         </div>
-      </div>
-      
-      {/* Sidebar */}
-      <div className="hidden md:block fixed left-0 top-0 h-full w-[240px] bg-white border-r border-border p-6">
-        <div className="flex items-center gap-3 mb-8">
-          <BrandLogo size="md" />
-        </div>
-
-        <nav className="space-y-1">
-          <Button
-            data-testid="overview-tab"
-            variant="ghost"
-            onClick={() => setActiveTab('overview')}
-            className={cn(
-              "w-full justify-start gap-3 rounded-lg px-3 py-2.5",
-              activeTab === 'overview'
-                ? "bg-primary/10 text-primary font-medium"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <LayoutDashboard className="h-5 w-5" />
-            <span>Overview</span>
-          </Button>
-
-          <Button
-            data-testid="bookings-tab"
-            data-tour="nav-bookings"
-            variant="ghost"
-            onClick={() => setActiveTab('bookings')}
-            className={cn(
-              "w-full justify-start gap-3 rounded-lg px-3 py-2.5",
-              activeTab === 'bookings'
-                ? "bg-primary/10 text-primary font-medium"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <Calendar className="h-5 w-5" />
-            <span>Bookings</span>
-          </Button>
-
-          <Button
-            data-testid="enquiries-tab"
-            variant="ghost"
-            onClick={() => setActiveTab('enquiries')}
-            className={cn(
-              "w-full justify-start gap-3 rounded-lg px-3 py-2.5",
-              activeTab === 'enquiries'
-                ? "bg-primary/10 text-primary font-medium"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <MessageSquare className="h-5 w-5" />
-            <span>Enquiries</span>
-          </Button>
-
-          <Button
-            data-testid="staff-tab"
-            variant="ghost"
-            onClick={() => setActiveTab('staff')}
-            className={cn(
-              "w-full justify-start gap-3 rounded-lg px-3 py-2.5",
-              activeTab === 'staff'
-                ? "bg-primary/10 text-primary font-medium"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <UserCheck className="h-5 w-5" />
-            <span>Staff</span>
-          </Button>
-
-          <Button
-            data-testid="clients-tab"
-            variant="ghost"
-            onClick={() => setActiveTab('clients')}
-            className={cn(
-              "w-full justify-start gap-3 rounded-lg px-3 py-2.5",
-              activeTab === 'clients'
-                ? "bg-primary/10 text-primary font-medium"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <Users className="h-5 w-5" />
-            <span>Clients</span>
-          </Button>
-
-          <Button
-            data-testid="calendar-view-tab"
-            data-tour="nav-calendar"
-            variant="ghost"
-            onClick={() => setActiveTab('calendar')}
-            className={cn(
-              "w-full justify-start gap-3 rounded-lg px-3 py-2.5",
-              activeTab === 'calendar'
-                ? "bg-primary/10 text-primary font-medium"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <CalendarDays className="h-5 w-5" />
-            <span>Calendar View</span>
-          </Button>
-
-          <Button
-            data-testid="invoice-templates-tab"
-            data-tour="nav-invoices"
-            variant="ghost"
-            onClick={() => setActiveTab('invoices')}
-            className={cn(
-              "w-full justify-start gap-3 rounded-lg px-3 py-2.5",
-              activeTab === 'invoices'
-                ? "bg-primary/10 text-primary font-medium"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <FileText className="h-5 w-5" />
-            <span>Invoice Templates</span>
-          </Button>
-
-          <Button
-            data-testid="pdf-upload-tab"
-            variant="ghost"
-            onClick={() => setActiveTab('pdf')}
-            className={cn(
-              "w-full justify-start gap-3 rounded-lg px-3 py-2.5",
-              activeTab === 'pdf'
-                ? "bg-primary/10 text-primary font-medium"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <Upload className="h-5 w-5" />
-            <span>PDF Upload</span>
-          </Button>
-
-          <Button
-            data-testid="account-settings-tab"
-            data-tour="nav-settings"
-            variant="ghost"
-            onClick={() => setActiveTab('settings')}
-            className={cn(
-              "w-full justify-start gap-3 rounded-lg px-3 py-2.5",
-              activeTab === 'settings'
-                ? "bg-primary/10 text-primary font-medium"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <Settings className="h-5 w-5" />
-            <span>Account Settings</span>
-          </Button>
-
-          <Button
-            data-testid="public-profile-tab"
-            data-tour="nav-public_profile"
-            variant="ghost"
-            onClick={() => setActiveTab('public_profile')}
-            className={cn(
-              "w-full justify-start gap-3 rounded-lg px-3 py-2.5",
-              activeTab === 'public_profile'
-                ? "bg-primary/10 text-primary font-medium"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <Globe className="h-5 w-5" />
-            <span>Public Profile</span>
-          </Button>
+        <button ref={newBookingGlass} type="button" className="db-new" onClick={() => { setBookingPrefill({}); goTab('bookings'); }}>
+          <Plus aria-hidden="true" />
+          New booking
+        </button>
+        <nav className="db-nav">
+          {DASHBOARD_NAV_MAIN.map(({ id, label, Icon, testid, tour }) => (
+            <button
+              key={id}
+              type="button"
+              data-testid={testid}
+              data-tour={tour}
+              aria-current={activeTab === id ? 'page' : undefined}
+              onClick={() => goTab(id)}
+            >
+              <Icon aria-hidden="true" />
+              <span>{label}</span>
+            </button>
+          ))}
         </nav>
-
-	        <div className="absolute bottom-6 left-6 right-6">
-	          <ThemeModeToggle
-	            className="w-full mb-3 flex items-center justify-start gap-2 border-zinc-200 rounded-lg"
-	          />
-	          <Button
-	            data-testid="logout-btn"
-	            onClick={handleLogout}
-	            variant="outline"
-            className="w-full flex items-center gap-2 border-zinc-200 rounded-lg"
-          >
-            <LogOut className="h-4 w-4" />
-            Logout
-          </Button>
+        <div className="db-side-label">Setup</div>
+        <nav className="db-nav" aria-label="Setup">
+          {DASHBOARD_NAV_SETUP.map(({ id, label, Icon, testid, tour }) => (
+            <button
+              key={id}
+              type="button"
+              data-testid={testid}
+              data-tour={tour}
+              aria-current={activeTab === id ? 'page' : undefined}
+              onClick={() => goTab(id)}
+            >
+              <Icon aria-hidden="true" />
+              <span>{label}</span>
+            </button>
+          ))}
+        </nav>
+        <div className="db-side-foot">
+          <span className="db-who">{business?.business_name || 'Your business'}</span>
+          <span className="db-who-mail">{business?.email}</span>
+          <span><b><Odometer id="side-upcoming" value={stats.upcomingBookings} /></b> upcoming · <b><Odometer id="side-month" value={bookingsThisMonth} /></b> booked this month</span>
         </div>
-      </div>
+        <ThemeSegment />
+        <button type="button" className="db-logout" data-testid="logout-btn" onClick={handleLogout}>
+          <LogOut aria-hidden="true" />
+          Log out
+        </button>
+      </aside>
+      <div className="db-scrim" hidden={!mobileMenuOpen} onClick={() => setMobileMenuOpen(false)} aria-hidden="true" />
 
-	      {/* Mobile Menu */}
-	      <Dialog open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle style={{ fontFamily: 'Manrope' }}>Menu</DialogTitle>
-          </DialogHeader>
-          <div className="grid grid-cols-1 gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => { setActiveTab('overview'); setMobileMenuOpen(false); }}
-              className={cn(
-                "w-full justify-start gap-3 rounded-lg px-3 py-2.5",
-                activeTab === 'overview'
-                  ? "bg-primary/10 text-primary font-medium"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <LayoutDashboard className="h-5 w-5" />
-              <span>Overview</span>
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => { setActiveTab('bookings'); setMobileMenuOpen(false); }}
-              className={cn(
-                "w-full justify-start gap-3 rounded-lg px-3 py-2.5",
-                activeTab === 'bookings'
-                  ? "bg-primary/10 text-primary font-medium"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <Calendar className="h-5 w-5" />
-              <span>Bookings</span>
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => { setActiveTab('enquiries'); setMobileMenuOpen(false); }}
-              className={cn(
-                "w-full justify-start gap-3 rounded-lg px-3 py-2.5",
-                activeTab === 'enquiries'
-                  ? "bg-primary/10 text-primary font-medium"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <MessageSquare className="h-5 w-5" />
-              <span>Enquiries</span>
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => { setActiveTab('staff'); setMobileMenuOpen(false); }}
-              className={cn(
-                "w-full justify-start gap-3 rounded-lg px-3 py-2.5",
-                activeTab === 'staff'
-                  ? "bg-primary/10 text-primary font-medium"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <UserCheck className="h-5 w-5" />
-              <span>Staff</span>
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => { setActiveTab('clients'); setMobileMenuOpen(false); }}
-              className={cn(
-                "w-full justify-start gap-3 rounded-lg px-3 py-2.5",
-                activeTab === 'clients'
-                  ? "bg-primary/10 text-primary font-medium"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <Users className="h-5 w-5" />
-              <span>Clients</span>
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => { setActiveTab('calendar'); setMobileMenuOpen(false); }}
-              className={cn(
-                "w-full justify-start gap-3 rounded-lg px-3 py-2.5",
-                activeTab === 'calendar'
-                  ? "bg-primary/10 text-primary font-medium"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <CalendarDays className="h-5 w-5" />
-              <span>Calendar View</span>
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => { setActiveTab('invoices'); setMobileMenuOpen(false); }}
-              className={cn(
-                "w-full justify-start gap-3 rounded-lg px-3 py-2.5",
-                activeTab === 'invoices'
-                  ? "bg-primary/10 text-primary font-medium"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <FileText className="h-5 w-5" />
-              <span>Invoice Templates</span>
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => { setActiveTab('pdf'); setMobileMenuOpen(false); }}
-              className={cn(
-                "w-full justify-start gap-3 rounded-lg px-3 py-2.5",
-                activeTab === 'pdf'
-                  ? "bg-primary/10 text-primary font-medium"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <Upload className="h-5 w-5" />
-              <span>PDF Upload</span>
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => { setActiveTab('settings'); setMobileMenuOpen(false); }}
-              className={cn(
-                "w-full justify-start gap-3 rounded-lg px-3 py-2.5",
-                activeTab === 'settings'
-                  ? "bg-primary/10 text-primary font-medium"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <Settings className="h-5 w-5" />
-              <span>Account Settings</span>
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => { setActiveTab('public_profile'); setMobileMenuOpen(false); }}
-              className={cn(
-                "w-full justify-start gap-3 rounded-lg px-3 py-2.5",
-                activeTab === 'public_profile'
-                  ? "bg-primary/10 text-primary font-medium"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <Globe className="h-5 w-5" />
-              <span>Public Profile</span>
-            </Button>
+      <main className="db-main">
+        <header className="db-top" ref={topBarRef}>
+          <button
+            type="button"
+            className="db-icon-btn db-menu-btn"
+            aria-label="Menu"
+            aria-controls="db-side"
+            aria-expanded={mobileMenuOpen}
+            onClick={() => setMobileMenuOpen((v) => !v)}
+          >
+            <Menu aria-hidden="true" />
+          </button>
+          <h1>{DASHBOARD_TITLES[activeTab] || 'Dashboard'}</h1>
+          <div className="db-pills">
+            {business && business.email_verified_at === null && <span className="db-pill warn">Email not confirmed</span>}
+            {business && (isProPlan ? (
+              <span className="db-pill brand">Pro</span>
+            ) : !freeUsage.unlimited ? (
+              <button type="button" className={cn('db-pill', freeUsage.atLimit ? 'bad' : freeUsage.nearLimit ? 'warn' : '')} onClick={goUpgrade}>
+                Free · {freeUsage.used}/{freeUsage.limit} this month
+              </button>
+            ) : null)}
           </div>
-	          <div className="pt-2">
-	            <Button
-	              type="button"
-	              onClick={() => { setMobileMenuOpen(false); handleLogout(); }}
-	              variant="outline"
-	              className="w-full flex items-center gap-2 border-zinc-200 rounded-lg dark:border-zinc-800/60 dark:hover:bg-zinc-800/50"
-	            >
-	              <LogOut className="h-4 w-4" />
-	              Logout
-	            </Button>
-	          </div>
-	        </DialogContent>
-	      </Dialog>
-
-	      {/* Mobile Bottom Nav */}
-	      <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-zinc-200 bg-white/90 backdrop-blur dark:border-zinc-800/60 dark:bg-zinc-950/30">
-        <div className="grid grid-cols-5 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2">
+          <ThemeButton />
           <button
             type="button"
-            onClick={() => setActiveTab('overview')}
-            aria-current={activeTab === 'overview' ? 'page' : undefined}
-            className={cn(
-              "flex flex-col items-center justify-center gap-1 rounded-xl py-2 transition-colors",
-              activeTab === 'overview'
-                ? "bg-primary/10 text-primary"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <LayoutDashboard className="h-5 w-5" />
-            <span className="text-[11px] font-medium">Home</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('bookings')}
-            data-tour="nav-bookings"
-            aria-current={activeTab === 'bookings' ? 'page' : undefined}
-            className={cn(
-              "flex flex-col items-center justify-center gap-1 rounded-xl py-2 transition-colors",
-              activeTab === 'bookings'
-                ? "bg-primary/10 text-primary"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <Calendar className="h-5 w-5" />
-            <span className="text-[11px] font-medium">Bookings</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('calendar')}
-            data-tour="nav-calendar"
-            aria-current={activeTab === 'calendar' ? 'page' : undefined}
-            className={cn(
-              "flex flex-col items-center justify-center gap-1 rounded-xl py-2 transition-colors",
-              activeTab === 'calendar'
-                ? "bg-primary/10 text-primary"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <CalendarDays className="h-5 w-5" />
-            <span className="text-[11px] font-medium">Calendar</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('settings')}
-            data-tour="nav-settings"
-            aria-current={activeTab === 'settings' ? 'page' : undefined}
-            className={cn(
-              "flex flex-col items-center justify-center gap-1 rounded-xl py-2 transition-colors",
-              activeTab === 'settings'
-                ? "bg-primary/10 text-primary"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <Settings className="h-5 w-5" />
-            <span className="text-[11px] font-medium">Settings</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen(true)}
-            className="flex flex-col items-center justify-center gap-1 rounded-xl py-2 text-muted-foreground hover:text-foreground transition-colors"
-            aria-label="More"
-          >
-	            <List className="h-5 w-5" />
-	            <span className="text-[11px] font-medium">More</span>
-	          </button>
-	        </div>
-	      </div>
-
-      {/* Main Content */}
-      <div className="md:ml-[240px] p-4 md:p-8 pb-28 md:pb-8">
-        {/* Header */}
-        <div className="mb-6 md:mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-2xl md:text-3xl font-bold mb-1 md:mb-2" style={{fontFamily: 'Manrope'}}>
-              {business?.business_name}
-            </h1>
-            <p className="text-muted-foreground" style={{fontFamily: 'Inter'}}>{business?.email}</p>
-          </div>
-          
-          {/* Circular Profile Button */}
-          <button
             data-testid="profile-button"
-            onClick={() => setActiveTab('settings')}
-            className="group relative"
+            className="db-avatar"
+            onClick={() => goTab('settings')}
+            aria-label="Account settings"
+            title="Account settings"
           >
-            {business?.logo_url ? (
-              <div className="h-11 w-11 md:h-14 md:w-14 rounded-full overflow-hidden border-2 border-zinc-200 hover:border-rose-600 transition-colors shadow-sm">
-                <img 
-                  src={business.logo_url} 
-                  alt="Profile" 
-                  className="h-full w-full object-cover"
-                />
-              </div>
-            ) : (
-              <div className="h-11 w-11 md:h-14 md:w-14 rounded-full bg-rose-600 hover:bg-rose-700 flex items-center justify-center text-white text-base md:text-lg font-bold border-2 border-white shadow-md transition-colors">
-                {business?.business_name?.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2) || 'B'}
-              </div>
-            )}
-            <div className="hidden md:block absolute -bottom-8 right-0 bg-zinc-800 text-white text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">
-              Account Settings
-            </div>
+            {business?.logo_url ? <img src={business.logo_url} alt="" /> : initials}
           </button>
-        </div>
+        </header>
 
-        {/* Email verification. Shown only when the column exists and is null:
-            until then the public page refuses bookings and Discover hides it. */}
-        {business && business.email_verified_at === null && (
-          <div className="mb-4 flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between">
-            <span>
-              <strong>Confirm your email to go live.</strong> We sent a link to {business.email}. Until you click it, your booking page will not accept bookings.
-            </span>
-            <Button
-              type="button"
-              variant="outline"
-              className="h-9 shrink-0 border-amber-300 bg-white text-amber-900 hover:bg-amber-100"
-              disabled={verifyResendState === 'sending' || verifyResendState === 'sent'}
-              onClick={async () => {
-                setVerifyResendState('sending');
-                try {
-                  const res = await axios.post(`${API}/auth/verify-email/resend`);
-                  if (res.data?.already_verified) {
-                    refreshBusiness();
-                    return;
-                  }
-                  setVerifyResendState('sent');
-                  toast.success(`Sent. Check ${business.email} (and your spam folder).`);
-                } catch (err) {
-                  setVerifyResendState('idle');
-                  toast.error(err?.response?.data?.detail || 'Could not send the email. Try again shortly.');
-                }
-              }}
-            >
-              {verifyResendState === 'sending' ? 'Sending…' : verifyResendState === 'sent' ? 'Email sent' : 'Resend email'}
-            </Button>
-          </div>
-        )}
-
-        {/* Google Calendar connect banner — Pro users who haven't connected yet */}
-        {business && !googleBannerDismissed && googleCalendarStatus === null &&
-          (String(business.account_role || '').toLowerCase() === 'owner' ||
-           String(business.subscription_plan || '').toLowerCase() === 'pro') && (
-          <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800">
-            <span>
-              📅 Connect Google Calendar to automatically sync your bookings.{' '}
+        <section className="db-view">
+          {/* Email verification. Shown only when the column exists and is null:
+              until then the public page refuses bookings and Discover hides it. */}
+          {business && business.email_verified_at === null && (
+            <div className="db-banner warn">
+              <span>
+                <strong>Confirm your email to go live.</strong> We sent a link to {business.email}. Until you click it, your booking page will not accept bookings.
+              </span>
               <button
                 type="button"
-                className="font-semibold underline underline-offset-2 hover:text-blue-900"
-                onClick={() => { window.location.href = `${API}/auth/google/connect`; }}
+                className="db-btn"
+                disabled={verifyResendState === 'sending' || verifyResendState === 'sent'}
+                onClick={async () => {
+                  setVerifyResendState('sending');
+                  try {
+                    const res = await axios.post(`${API}/auth/verify-email/resend`);
+                    if (res.data?.already_verified) {
+                      refreshBusiness();
+                      return;
+                    }
+                    setVerifyResendState('sent');
+                    toast.success(`Sent. Check ${business.email} (and your spam folder).`);
+                  } catch (err) {
+                    setVerifyResendState('idle');
+                    toast.error(err?.response?.data?.detail || 'Could not send the email. Try again shortly.');
+                  }
+                }}
               >
-                Connect now →
+                {verifyResendState === 'sending' ? 'Sending…' : verifyResendState === 'sent' ? 'Email sent' : 'Resend email'}
               </button>
-            </span>
-            <button
-              type="button"
-              aria-label="Dismiss"
-              className="shrink-0 text-blue-500 hover:text-blue-700"
-              onClick={() => setGoogleBannerDismissed(true)}
-            >
-              ✕
-            </button>
-          </div>
-        )}
-
-        {/* Content based on active tab */}
-        {activeTab === 'overview' && (
-          <div>
-            {!freeUsage.unlimited && (
-              <div
-                className={`mb-6 rounded-xl border p-4 ${
-                  freeUsage.atLimit
-                    ? 'border-rose-300 bg-rose-50'
-                    : freeUsage.nearLimit
-                    ? 'border-yellow-200 bg-yellow-50'
-                    : 'border-zinc-200 bg-zinc-50'
-                }`}
-              >
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-3 mb-1.5">
-                      <span className="text-sm font-semibold text-zinc-900">Free plan usage</span>
-                      <span className="text-sm font-semibold text-zinc-700">
-                        {freeUsage.used} / {freeUsage.limit} bookings this month
-                      </span>
-                    </div>
-                    <div className="h-2 w-full rounded-full bg-zinc-200 overflow-hidden">
-                      <div
-                        className={`h-full rounded-full transition-all ${
-                          freeUsage.atLimit ? 'bg-rose-500' : freeUsage.nearLimit ? 'bg-yellow-500' : 'bg-emerald-500'
-                        }`}
-                        style={{ width: `${Math.min(100, (freeUsage.used / freeUsage.limit) * 100)}%` }}
-                      />
-                    </div>
-                    <p className="text-xs text-zinc-600 mt-1.5">
-                      {freeUsage.atLimit
-                        ? "You've reached your free limit. New bookings are paused until next month — upgrade to Pro for unlimited bookings."
-                        : `${freeUsage.remaining} left this month. Upgrade to Pro for unlimited bookings, invoices, and reminders.`}
-                    </p>
-                  </div>
-                  <Button
-                    type="button"
-                    size="sm"
-                    className="bg-rose-600 hover:bg-rose-700 text-white rounded-lg shrink-0"
-                    onClick={() => { window.location.hash = 'subscription'; setActiveTab('settings'); }}
-                  >
-                    Upgrade to Pro
-                  </Button>
-                </div>
-              </div>
-            )}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-              {[
-                { testid: 'total-bookings-card', value: stats.totalBookings, label: 'Total Bookings', Icon: CalendarDays, tint: 'bg-blue-50 text-blue-600' },
-                { testid: 'upcoming-bookings-card', value: stats.upcomingBookings, label: 'Upcoming Bookings', Icon: Clock, tint: 'bg-emerald-50 text-emerald-600' },
-                { testid: 'revenue-card', value: formatMoney(stats.revenue, currency), label: 'Revenue', Icon: DollarSign, tint: 'bg-rose-50 text-rose-600' },
-              ].map(({ testid, value, label, Icon, tint }) => (
-                <Card
-                  key={testid}
-                  data-testid={testid}
-                  className="border border-zinc-200/80 rounded-2xl shadow-[0_1px_3px_rgba(0,0,0,0.05)] hover:shadow-[0_16px_32px_-18px_rgba(0,0,0,0.16)] hover:-translate-y-0.5 transition-all duration-300"
-                >
-                  <CardContent className="pt-6">
-                    <div className="flex items-start justify-between">
-                      <div>
-                        <div className="text-3xl font-bold text-zinc-900 tracking-tight" style={{ fontFamily: 'Manrope' }}>{value}</div>
-                        <div className="text-sm text-muted-foreground mt-1">{label}</div>
-                      </div>
-                      <div className={cn('h-10 w-10 rounded-xl flex items-center justify-center shrink-0', tint)}>
-                        <Icon className="h-5 w-5" aria-hidden="true" />
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
             </div>
+          )}
 
-            <Card data-testid="monthly-trends-card" className="mb-6">
-              <CardContent className="pt-6" style={{ minWidth: 0 }}>
-                <h3 className="font-semibold">Monthly Trends</h3>
-                <p className="text-xs text-muted-foreground mb-4">Last 6 months</p>
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6" style={{ minWidth: 0 }}>
-                  <div className="border border-border rounded-xl p-4" style={{ minWidth: 0 }}>
-                    <p className="text-sm font-semibold mb-3">Bookings</p>
-                    <div style={{ width: '100%', minHeight: '200px' }}>
-                      <TrendBarChart
-                        data={monthlyTrends}
-                        dataKey="bookings"
-                        label="Bookings"
-                        allowDecimals={false}
-                      />
-                    </div>
-                  </div>
+          {/* Google Calendar connect banner — Pro users who haven't connected yet */}
+          {business && !googleBannerDismissed && googleCalendarStatus === null && isProPlan && (
+            <div className="db-banner info">
+              <span>
+                <CalendarDays className="mr-2 inline h-4 w-4 align-[-3px]" aria-hidden="true" />
+                Connect Google Calendar to sync your bookings automatically.{' '}
+                <button
+                  type="button"
+                  className="db-linkish"
+                  onClick={() => { window.location.href = `${API}/auth/google/connect`; }}
+                >
+                  Connect now
+                </button>
+              </span>
+              <button
+                type="button"
+                aria-label="Dismiss"
+                className="db-icon-btn"
+                onClick={() => setGoogleBannerDismissed(true)}
+              >
+                <X aria-hidden="true" />
+              </button>
+            </div>
+          )}
 
-                  <div className="border border-border rounded-xl p-4" style={{ minWidth: 0 }}>
-                    <p className="text-sm font-semibold mb-3">Revenue</p>
-                    <div style={{ width: '100%', minHeight: '200px' }}>
-                      <TrendBarChart
-                        data={monthlyTrends}
-                        dataKey="revenue"
-                        label="Revenue"
-                        tickFormatter={(v) => `$${v}`}
-                        valueFormatter={(value) => `$${Number(value || 0).toFixed(2)}`}
-                      />
+          {/* Content based on active tab */}
+          {activeTab === 'overview' && (
+            <div>
+              <div className="db-hello">
+                <h2>{greetingWord}{business?.business_name ? `, ${business.business_name}` : ''}</h2>
+                <p>{format(new Date(), 'EEEE d MMMM')} · {stats.upcomingBookings} upcoming {stats.upcomingBookings === 1 ? 'booking' : 'bookings'}</p>
+              </div>
+
+              {!freeUsage.unlimited && (
+                <div className="db-card db-usage">
+                  <div className="row">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-3">
+                        <h3>Free plan usage</h3>
+                        <span className="db-small db-muted" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                          {freeUsage.used} / {freeUsage.limit} bookings this month
+                        </span>
+                      </div>
+                      <div
+                        className={cn('db-bar', freeUsage.atLimit ? '' : freeUsage.nearLimit ? 'warn' : 'ok')}
+                        role="progressbar"
+                        aria-label="Free plan bookings used"
+                        aria-valuemin={0}
+                        aria-valuemax={freeUsage.limit}
+                        aria-valuenow={freeUsage.used}
+                      >
+                        <i style={{ width: `${Math.min(100, (freeUsage.used / freeUsage.limit) * 100)}%` }} />
+                      </div>
+                      <p className="db-small db-muted" style={{ marginTop: 8 }}>
+                        {freeUsage.atLimit
+                          ? "You've reached your free limit. New bookings are paused until next month. Upgrade to Pro for unlimited bookings."
+                          : `${freeUsage.remaining} left this month. Upgrade to Pro for unlimited bookings, invoices and reminders.`}
+                      </p>
                     </div>
+                    <button type="button" className="db-btn primary" onClick={goUpgrade}>
+                      Upgrade to Pro
+                    </button>
                   </div>
                 </div>
-                <p className="mt-4 text-xs text-muted-foreground">
-                  {monthlyTrends.reduce((s, m) => s + (m.bookings || 0), 0)} bookings · $
-                  {monthlyTrends.reduce((s, m) => s + (m.revenue || 0), 0).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })} total revenue
-                </p>
-              </CardContent>
-            </Card>
+              )}
 
-            <Card data-testid="recent-bookings-card">
-              <CardContent className="pt-6">
-                <h3 className="font-semibold mb-4">Recent Bookings</h3>
+              <div className="db-tiles">
+                {[
+                  { testid: 'total-bookings-card', value: stats.totalBookings, label: 'Total bookings', sub: 'All time, excluding cancelled', Icon: CalendarDays },
+                  { testid: 'upcoming-bookings-card', value: stats.upcomingBookings, label: 'Upcoming', sub: 'From today onwards', Icon: Clock },
+                  { testid: 'revenue-card', value: formatMoney(stats.revenue, currency), label: 'Revenue', sub: 'From booking totals', Icon: DollarSign },
+                ].map(({ testid, value, label, sub, Icon }) => (
+                  <div key={testid} className="db-tile" data-testid={testid}>
+                    <div className="k">{label}<Icon aria-hidden="true" /></div>
+                    <div className="v"><Odometer id={testid} value={value} /></div>
+                    <div className="s">{sub}</div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="db-dash-grid" data-testid="monthly-trends-card">
+                <VizColumns
+                  title="Bookings per month"
+                  subtitle={<><Odometer id="trend-bookings" value={sixMonthBookings} /> in the last 6 months</>}
+                  labels={monthLabels}
+                  long={monthLong}
+                  values={trendBookings}
+                  fmt={(v) => `${v} ${v === 1 ? 'booking' : 'bookings'}`}
+                  axisFmt={(v) => String(v)}
+                  summary={`Bookings per month for the last 6 months: ${monthlyTrends.map((m) => `${m.month} ${m.bookings}`).join(', ')}.`}
+                  tableHead={['Month', 'Bookings']}
+                  empty="No bookings in the last 6 months yet."
+                />
+                <VizColumns
+                  title="Revenue per month"
+                  subtitle={<><Odometer id="trend-revenue" value={formatMoney(sixMonthRevenue, currency)} /> in the last 6 months</>}
+                  labels={monthLabels}
+                  long={monthLong}
+                  values={trendRevenue}
+                  fmt={(v) => formatMoney(v, currency)}
+                  axisFmt={(v) => formatMoney(v, currency, { maximumFractionDigits: 0 })}
+                  summary={`Revenue per month for the last 6 months: ${monthlyTrends.map((m) => `${m.month} ${formatMoney(m.revenue, currency)}`).join(', ')}.`}
+                  tableHead={['Month', 'Revenue']}
+                  empty="No revenue in the last 6 months yet."
+                />
+              </div>
+
+              <div className="db-card" data-testid="recent-bookings-card">
+                <div className="flex items-center justify-between gap-3">
+                  <h3>Recent bookings</h3>
+                  {activeBookings.length > 0 && (
+                    <button type="button" className="db-viz-toggle" onClick={() => goTab('bookings')}>See all</button>
+                  )}
+                </div>
                 {activeBookings.length === 0 ? (
-                  <p className="text-muted-foreground text-center py-8">No bookings yet</p>
+                  <div className="db-empty" style={{ marginTop: 12 }}>No bookings yet. Share your booking page and they will show up here.</div>
                 ) : (
-                  <div className="space-y-4">
+                  <div className="db-list">
                     {activeBookings.slice(0, 5).map((booking) => {
                       const displayStatus = displayBookingStatus(booking);
                       const dateLabel = (() => {
@@ -2179,17 +1797,13 @@ const Dashboard = () => {
                       })();
                       const timeLabel = formatBookingTime12h(booking.booking_time);
                       return (
-                        <div key={booking.id} className="flex items-center justify-between p-4 bg-muted/50 rounded-lg">
-                          <div>
-                            <p className="font-semibold">{booking.customer_name}</p>
-                            <p className="text-sm text-muted-foreground">{booking.service_type}</p>
+                        <div key={booking.id} className="db-list-row">
+                          <div className="min-w-0">
+                            <div className="who truncate">{booking.customer_name}</div>
+                            <div className="what truncate">{booking.service_type}</div>
                           </div>
                           <div className="flex items-center gap-3">
-                            <div className="text-right">
-                              <p className="text-sm font-medium">
-                                {dateLabel}{timeLabel ? ` · ${timeLabel}` : ''}
-                              </p>
-                            </div>
+                            <span className="when">{dateLabel}{timeLabel ? ` · ${timeLabel}` : ''}</span>
                             <Badge variant="outline" className={bookingStatusBadgeClass(displayStatus)}>
                               {displayStatus}
                             </Badge>
@@ -2199,10 +1813,9 @@ const Dashboard = () => {
                     })}
                   </div>
                 )}
-              </CardContent>
-            </Card>
-          </div>
-        )}
+              </div>
+            </div>
+          )}
 
         {activeTab === 'bookings' && (
           <BookingsTab
@@ -2245,7 +1858,8 @@ const Dashboard = () => {
         {activeTab === 'public_profile' && business && <PublicProfileTab business={business} onUpdate={(updated) => setBusiness(updated)} />}
         {activeTab === 'pdf' && business && <PDFUploadTab businessId={business.id} onBookingCreated={loadBookings} />}
         {activeTab === 'widget' && business && <WidgetTab businessId={business.id} business={business} />}
-      </div>
+        </section>
+      </main>
     </div>
   );
 };
@@ -3624,7 +3238,7 @@ const AccountSettingsTab = ({ business, bookings, onUpdate, onStartTour = () => 
                 value={String(formData.industry || 'photobooth')}
                 onValueChange={(val) => setFormData({ ...formData, industry: val })}
               >
-                <SelectTrigger className="h-11">
+                <SelectTrigger aria-label="Industry" className="h-11">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -3898,7 +3512,7 @@ const AccountSettingsTab = ({ business, bookings, onUpdate, onStartTour = () => 
                     }}
                     disabled={!hasReminderAccess}
                   >
-                    <SelectTrigger className="h-10 bg-zinc-50 min-w-[200px]">
+                    <SelectTrigger aria-label="Reminder timing" className="h-10 bg-zinc-50 min-w-[200px]">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -4295,7 +3909,7 @@ const AccountSettingsTab = ({ business, bookings, onUpdate, onStartTour = () => 
                         setFormData({ ...formData, booking_custom_fields: next });
                       }}
                     >
-                      <SelectTrigger className="bg-zinc-50 h-11">
+                      <SelectTrigger aria-label="Field type" className="bg-zinc-50 h-11">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -4361,7 +3975,7 @@ const AccountSettingsTab = ({ business, bookings, onUpdate, onStartTour = () => 
               <div className="grid gap-2 mb-4">
                 <Label>Rating</Label>
                 <Select value={String(platformReviewRating)} onValueChange={(v) => setPlatformReviewRating(String(v))}>
-                  <SelectTrigger className="bg-zinc-50 h-11">
+                  <SelectTrigger aria-label="Rating" className="bg-zinc-50 h-11">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -4718,7 +4332,7 @@ const BookingsTab = ({ business, bookings, onRefresh, prefillBooking, onPrefillA
 
         <div className="w-full sm:w-56">
           <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="h-10 w-full">
+            <SelectTrigger aria-label="Filter bookings by status" className="h-10 w-full">
               <SelectValue placeholder="Filter status" />
             </SelectTrigger>
             <SelectContent>
@@ -5029,7 +4643,7 @@ const BookingsTab = ({ business, bookings, onRefresh, prefillBooking, onPrefillA
                     else setCreateData({ ...createData, service_type: val, booth_type: '' });
                   }}
                 >
-                  <SelectTrigger className="bg-zinc-50 mt-2 h-11">
+                  <SelectTrigger id="cb_service_type" className="bg-zinc-50 mt-2 h-11">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -5051,7 +4665,7 @@ const BookingsTab = ({ business, bookings, onRefresh, prefillBooking, onPrefillA
                       setCreateData({ ...createData, package_duration: val, duration_minutes: minutes });
                     }}
                   >
-                    <SelectTrigger className="bg-zinc-50 mt-2 h-11">
+                    <SelectTrigger id="cb_package_duration" className="bg-zinc-50 mt-2 h-11">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -5793,7 +5407,7 @@ const ClientsTab = ({ bookings, onNewBooking, isPro = false, onUpgrade }) => {
               ))}
             </div>
             <Select value={sortKey} onValueChange={setSortKey}>
-              <SelectTrigger className="h-10 w-full bg-white border-zinc-200 sm:min-w-[180px] sm:w-auto">
+              <SelectTrigger aria-label="Sort clients by" className="h-10 w-full bg-white border-zinc-200 sm:min-w-[180px] sm:w-auto">
                 <SelectValue placeholder="Sort by" />
               </SelectTrigger>
               <SelectContent>

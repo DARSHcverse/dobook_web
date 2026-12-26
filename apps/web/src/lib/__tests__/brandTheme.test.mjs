@@ -26,3 +26,10 @@ test("payment links allow http(s) only", () => {
     assert.equal(safePaymentLink(bad), "", String(bad));
   }
 });
+
+test("booking page focus and submit follow the business colour, not DoBook rose", async () => {
+  const { BRAND_THEME_CSS } = await import("../brandTheme.js");
+  assert.match(BRAND_THEME_CSS, /\[data-brand\] \.focus\\:border-rose-400:focus\{border-color:var\(--brand\)/);
+  assert.match(BRAND_THEME_CSS, /\[data-brand\] \.focus\\:ring-rose-100:focus\{--tw-ring-color:color-mix\(in srgb,var\(--brand\)/);
+  assert.match(BRAND_THEME_CSS, /\[data-brand\] \.db-brand-cta\{/);
+});

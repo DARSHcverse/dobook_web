@@ -1,5 +1,6 @@
 import "@/index.css";
 import "@/App.css";
+import "@/styles/dobook-ui.css";
 import ClientShell from "@/app/ClientShell";
 import SpeedInsightsClient from "@/components/app/SpeedInsightsClient";
 import { Analytics } from "@vercel/analytics/next";
@@ -8,6 +9,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
 import localFont from "next/font/local";
 import { cn } from "@/lib/utils";
+import { THEME_BOOT_SCRIPT } from "@/lib/themeMode";
 
 // Font files live in the repo (src/app/fonts, Latin variable woff2 from
 // Google Fonts, SIL OFL). next/font/google downloads them at build time, and
@@ -52,7 +54,13 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" className={cn("font-sans", inter.variable, manrope.variable)}>
+    // suppressHydrationWarning: the boot script sets the theme class/attributes
+    // on <html> before React hydrates.
+    <html lang="en" className={cn("font-sans", inter.variable, manrope.variable)} suppressHydrationWarning>
+      <head>
+        <meta name="color-scheme" content="light dark" />
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+      </head>
       <body>
         <TooltipProvider>
           <ClientShell>{children}</ClientShell>

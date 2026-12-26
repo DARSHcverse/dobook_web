@@ -7,6 +7,12 @@ export default function ClientShell({ children }) {
   const router = useRouter();
   const pathname = usePathname();
 
+  // The once-a-day opening belongs to the dashboard only. If we leave it (e.g. a
+  // 401 redirect to /auth) before it is slid away, drop its painted sky.
+  useEffect(() => {
+    if (!pathname?.startsWith("/dashboard")) document.documentElement.classList.remove("wake-pending");
+  }, [pathname]);
+
   useEffect(() => {
     // Only these routes act on the result. Skipping the check elsewhere saves
     // two DB queries per page view on customer-facing pages (/book, /enquiry).

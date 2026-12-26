@@ -201,7 +201,7 @@ export default function AvailabilitySettingsCard({ business, onUpdate }) {
               <div>
                 <Label>Start times every</Label>
                 <Select value={String(a.slot_interval_mins)} onValueChange={(v) => set({ slot_interval_mins: Number(v) })}>
-                  <SelectTrigger className="mt-2 bg-zinc-50"><SelectValue /></SelectTrigger>
+                  <SelectTrigger aria-label="Start times every" className="mt-2 bg-zinc-50"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {INTERVALS.map((n) => <SelectItem key={n} value={String(n)}>{n} minutes</SelectItem>)}
                   </SelectContent>

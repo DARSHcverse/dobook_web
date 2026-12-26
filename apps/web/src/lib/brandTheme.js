@@ -43,4 +43,7 @@ ${S} .border-rose-100,${S} .border-rose-200,${S} .border-rose-200\\/70,${S} .hov
 ${S} .border-rose-400,${S} .border-rose-600{border-color:var(--brand)!important}
 ${S} .ring-rose-100{--tw-ring-color:color-mix(in srgb,var(--brand) 18%,#fff)!important}
 ${S} .focus-visible\\:ring-rose-300:focus-visible{--tw-ring-color:color-mix(in srgb,var(--brand) 45%,#fff)!important}
+${S} .focus\\:border-rose-400:focus{border-color:var(--brand)!important}
+${S} .focus\\:ring-rose-100:focus{--tw-ring-color:color-mix(in srgb,var(--brand) 18%,#fff)!important}
+${S} .db-brand-cta{background-image:radial-gradient(120% 90% at 30% 0%,rgba(255,255,255,.3),transparent 55%)!important;box-shadow:0 18px 40px -14px color-mix(in srgb,var(--brand) 70%,transparent),inset 0 1px 0 rgba(255,255,255,.35)!important}
 `;

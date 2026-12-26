@@ -173,7 +173,7 @@ export default function BusinessBookingSettingsCard() {
                           setFields(next);
                         }}
                       >
-                        <SelectTrigger className="bg-zinc-50 h-11">
+                        <SelectTrigger aria-label="Field type" className="bg-zinc-50 h-11">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>

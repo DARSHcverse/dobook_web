@@ -8,7 +8,7 @@
 // DoBook does NOT collect customer payments online (businesses add their own
 // payment link and track paid/deposit status), so never promise checkout,
 // deposits-at-booking or "get paid online". No volume-based social proof.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
@@ -34,6 +34,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import ThemeModeToggle from '@/components/app/ThemeModeToggle';
+import { useGlassLive, useGlassSkin } from '@/components/glass/useGlass';
 import InstantSetupHero from '@/components/landing/InstantSetupHero';
 import { PRO_PRICE_AUD, PLAN_COMPARISON, FREE_PLAN_FEATURES, PRO_PLAN_FEATURES, SETUP_TIME_LABEL } from '@/lib/pricing';
 import { BOOKING_FIELDS_BY_TYPE, inferBookingTypeKey } from '@/lib/bookingFieldsByType';
@@ -208,9 +209,9 @@ function TradePhoneDemo({ initialTypeKey }) {
 
       <div className="relative rounded-[2.4rem] border border-zinc-200 bg-zinc-950 p-2.5 shadow-[0_40px_80px_-30px_rgba(225,29,72,0.45),0_20px_40px_-20px_rgba(24,24,27,0.35)] dark:border-zinc-700">
         <div className="overflow-hidden rounded-[1.9rem] bg-white dark:bg-zinc-900">
-          <div className="flex items-center justify-between px-5 pb-2 pt-3 text-[10px] font-semibold text-zinc-400">
+          <div className="flex items-center justify-between px-5 pb-2 pt-3 text-[10px] font-semibold text-zinc-500 dark:text-zinc-400">
             <span>9:41</span>
-            <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[9px] uppercase tracking-wider text-zinc-500 dark:bg-zinc-800">Example booking page</span>
+            <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[9px] uppercase tracking-wider text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">Example booking page</span>
           </div>
 
           <div key={trade.key} className="px-5 pb-6 animate-in fade-in slide-in-from-bottom-2 duration-500 motion-reduce:animate-none">
@@ -357,6 +358,12 @@ export default function LandingPage({
     };
   }, []);
 
+  // Liquid glass (DESIGN.md UI B): the header bends what scrolls under it (Chromium; frosted elsewhere)
+  // and the header CTA gets a glass body. Both draw nothing while idle.
+  const headerRef = useRef(null);
+  useGlassLive(headerRef, 24);
+  const ctaGlass = useGlassSkin();
+
   const primaryBtn =
     'h-12 rounded-xl bg-rose-600 px-7 text-base font-semibold text-white shadow-[0_10px_30px_-10px_rgba(225,29,72,0.7)] transition-all hover:bg-rose-700 hover:shadow-[0_14px_34px_-10px_rgba(225,29,72,0.8)] active:scale-[0.98]';
 
@@ -372,11 +379,11 @@ export default function LandingPage({
   ];
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
+    <div className="db-site min-h-screen overflow-x-clip bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
       <style>{`html{scroll-behavior:smooth} @media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}`}</style>
 
       {/* Header */}
-      <header className="sticky top-0 z-50 border-b border-zinc-200/70 bg-white/80 backdrop-blur-xl dark:border-zinc-800/60 dark:bg-zinc-950/70">
+      <header ref={headerRef} className="db-site-head sticky top-0 z-50 border-b border-zinc-200/70 bg-white/80 backdrop-blur-xl dark:border-zinc-800/60 dark:bg-zinc-950/70">
         <div className={`${CONTAINER} flex h-16 items-center justify-between gap-3`}>
           <Link href="/" className="flex items-center rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-300" aria-label="DoBook home">
             <BrandLogo className="h-10 sm:h-11" priority />
@@ -409,9 +416,14 @@ export default function LandingPage({
                 <Button asChild variant="ghost" data-testid="login-btn" className="h-10 rounded-xl px-4 text-zinc-700 dark:text-zinc-200">
                   <Link href="/login">Log in</Link>
                 </Button>
-                <Button asChild data-testid="get-started-btn" className="h-10 rounded-xl bg-rose-600 px-5 font-semibold text-white hover:bg-rose-700">
-                  <Link href={startFreeHref}>Start free</Link>
-                </Button>
+                <Link
+                  ref={ctaGlass}
+                  href={startFreeHref}
+                  data-testid="get-started-btn"
+                  className="db-glass-primary inline-flex h-10 items-center justify-center rounded-xl bg-rose-600 px-5 text-sm font-semibold text-white hover:bg-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300"
+                >
+                  Start free
+                </Link>
               </>
             )}
           </div>
@@ -784,11 +796,11 @@ export default function LandingPage({
                 <Button asChild className="relative mt-8 h-12 rounded-xl bg-rose-600 text-base font-semibold text-white hover:bg-rose-500">
                   <Link href={isAuthed ? '/dashboard' : '/auth?mode=signup&plan=pro'}>{isAuthed ? 'Open dashboard' : 'Go Pro'}</Link>
                 </Button>
-                <p className="relative mt-3 text-center text-xs text-zinc-500">Cancel any time. No contract.</p>
+                <p className="relative mt-3 text-center text-xs text-zinc-400">Cancel any time. No contract.</p>
               </div>
             </div>
 
-            <div className="mx-auto mt-12 max-w-4xl overflow-x-auto rounded-3xl border border-zinc-200 dark:border-zinc-800">
+            <div tabIndex={0} role="region" aria-label="Free and Pro plan comparison" className="mx-auto mt-12 max-w-4xl overflow-x-auto rounded-3xl border border-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 dark:border-zinc-800">
               <table className="w-full min-w-[30rem] text-sm">
                 <caption className="sr-only">Free and Pro plans compared</caption>
                 <thead>

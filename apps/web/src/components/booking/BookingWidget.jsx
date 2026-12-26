@@ -293,7 +293,7 @@ export default function BookingWidget({ initialBusiness = null, businessId: busi
   const controlClassName =
     'mt-2 h-12 rounded-2xl border-zinc-200 bg-white px-4 text-[0.95rem] shadow-sm transition focus:border-rose-400 focus:ring-4 focus:ring-rose-100';
   const selectTriggerClassName =
-    'mt-2 h-12 rounded-2xl border-zinc-200 bg-white px-4 text-left text-[0.95rem] shadow-sm transition focus:border-rose-400 focus:ring-4 focus:ring-rose-100';
+    'mt-2 h-12 w-full rounded-2xl border-zinc-200 bg-white px-4 text-left text-[0.95rem] shadow-sm transition focus:border-rose-400 focus:ring-4 focus:ring-rose-100';
   const textareaClassName =
     'mt-2 min-h-[120px] rounded-2xl border-zinc-200 bg-white px-4 py-3 text-[0.95rem] shadow-sm transition focus:border-rose-400 focus:ring-4 focus:ring-rose-100';
   const labelClassName = 'text-[0.72rem] font-semibold uppercase tracking-[0.18em] text-zinc-500';
@@ -1139,7 +1139,7 @@ export default function BookingWidget({ initialBusiness = null, businessId: busi
                         data-testid="widget-submit-btn"
                         type="submit"
                         disabled={loading}
-                        className="h-14 min-w-[220px] rounded-2xl bg-gradient-to-r from-rose-500 via-rose-600 to-orange-500 px-6 text-base font-semibold text-white shadow-[0_20px_45px_rgba(244,63,94,0.35)] transition hover:scale-[1.01] hover:from-rose-600 hover:via-rose-600 hover:to-orange-500 active:scale-[0.99]"
+                        className="db-brand-cta h-14 min-w-[220px] rounded-2xl bg-rose-600 px-6 text-base font-semibold text-white transition hover:scale-[1.01] hover:bg-rose-700 active:scale-[0.99]"
                       >
                         {loading ? 'Booking...' : 'Book Appointment'}
                       </Button>
